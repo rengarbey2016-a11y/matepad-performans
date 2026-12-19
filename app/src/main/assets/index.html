@@ -1,0 +1,362 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MatePad 11.5 Performans Aracı</title>
+<meta name="claude:search" content="Tablet için performans ölçüm ve iyileştirme aracı. FPS, işlemci hızı ve ısınma kaynaklı yavaşlama (thermal throttling) testleri yapar, sonuçları yorumlar ve oyun ile internet gezintisi için adım adım ayar kontrol listesi sunar. Koyu temalı, dokunmatik uyumlu bir benchmark / hızlandırıcı rehberi.">
+<style>
+:root{--bg:#0e1116;--card:#171b22;--line:#262c36;--tx:#e8ecf2;--mut:#8b95a5;--ac:#4ade80;--warn:#fbbf24;--bad:#f87171;--blue:#60a5fa}
+@media (prefers-color-scheme:light){:root{--bg:#f4f6f9;--card:#fff;--line:#dde2ea;--tx:#161b22;--mut:#5b6575;--ac:#16a34a;--warn:#b45309;--bad:#dc2626;--blue:#2563eb}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;-webkit-tap-highlight-color:transparent}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.wrap{max-width:980px;margin:0 auto;padding:20px 16px 60px}
+h1{font-size:26px;margin:8px 0 4px}
+h2{font-size:19px;margin:0 0 10px}
+.sub{color:var(--mut);margin:0 0 18px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin:14px 0}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.stat{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px 12px;min-width:0}
+.stat b{display:block;font-size:20px;overflow-wrap:anywhere}
+.stat span{color:var(--mut);font-size:13px}
+button{font:inherit;min-height:48px;padding:0 18px;border-radius:10px;border:1px solid var(--line);background:var(--ac);color:#06210f;font-weight:600;cursor:pointer}
+button.sec{background:transparent;color:var(--tx)}
+button:disabled{opacity:.5}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:10px 0}
+canvas{width:100%;display:block;background:var(--bg);border:1px solid var(--line);border-radius:10px}
+.res{margin-top:10px;color:var(--mut)}
+.res b{color:var(--tx)}
+.note{border-left:4px solid var(--blue);padding:8px 12px;background:var(--bg);border-radius:6px;color:var(--mut);margin:10px 0}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 12px}
+.tab{min-height:42px;background:transparent;color:var(--tx)}
+.tab[aria-pressed=true]{background:var(--blue);color:#fff;border-color:var(--blue)}
+.item{display:flex;gap:12px;padding:12px 0;border-top:1px solid var(--line)}
+.item input{width:26px;height:26px;flex:none;margin-top:2px;accent-color:var(--ac)}
+.item label{flex:1;min-width:0}
+.item small{display:block;color:var(--mut)}
+.tag{font-size:12px;padding:1px 8px;border-radius:99px;border:1px solid var(--line);color:var(--mut);margin-left:6px;white-space:nowrap}
+.bar{height:10px;background:var(--bg);border-radius:9px;overflow:hidden;border:1px solid var(--line)}
+.bar i{display:block;height:100%;width:0;background:var(--ac);transition:width .3s}
+.dx{list-style:none;padding:0;margin:0}
+.dx li{padding:10px 12px;border-radius:10px;margin:8px 0;background:var(--bg);border-left:4px solid var(--ac)}
+.dx li.w{border-color:var(--warn)}.dx li.b{border-color:var(--bad)}
+input[type=range]{width:min(320px,100%);height:32px}
+[hidden]{display:none!important}
+</style>
+
+<div class="wrap">
+  <h1>MatePad 11.5 Performans Aracı</h1>
+  <p class="sub">HUAWEI MatePad 11.5 (BTKR-W09) · HarmonyOS 4.2 için ayarlandı. Ölçer, kasmanın nedenini bulur, işe yarayan ayarları yaptırır ve sonucu önce/sonra karşılaştırır.</p>
+
+  <div class="note"><b>Dürüst not:</b> Tarayıcıda çalışan bir araç sistem ayarlarını kendi başına değiştiremez ve işlemciyi hızlandıramaz. HarmonyOS bunu üçüncü taraf uygulamalara zaten vermiyor. Bu araç darboğazı ölçer, Huawei'nin kendi ayarlarından hangilerinin sende fark yarattığını <b>önce/sonra testiyle kanıtlar</b>.</div>
+
+  <section class="card" id="dev">
+    <h2>1. Cihazın</h2>
+    <div class="grid" id="prof"></div>
+    <h3 style="font-size:15px;margin:16px 0 8px;color:var(--mut)">Bu tarayıcının şu an ölçtüğü</h3>
+    <div class="grid" id="devgrid"></div>
+  </section>
+
+    <section class="card" id="nat" hidden>
+    <h2>Sistem (gerçek veriler)</h2>
+    <div class="grid" id="natgrid"></div>
+    <div class="row">
+      <button id="cleanb">Arka plan uygulamalarını temizle ve ölç</button>
+      <button class="sec" id="natr">Yenile</button>
+    </div>
+    <div class="res" id="cleanr">Temizlik sonucu burada ölçülerek gösterilir.</div>
+    <h3 style="font-size:15px;margin:16px 0 8px;color:var(--mut)">Ayar kısayolları (tek dokunuşla aç)</h3>
+    <div class="row" id="shortc"></div>
+  </section>
+
+  <section class="card">
+    <h2>2. Grafik (FPS) testi</h2>
+    <div class="row">
+      <label for="pc">Yük (nesne sayısı): <b id="pcv">1500</b></label>
+      <input id="pc" type="range" min="300" max="6000" step="100" value="1500">
+    </div>
+    <canvas id="fpsc" height="240"></canvas>
+    <div class="row"><button id="fpsb">FPS testini başlat (6 sn)</button></div>
+    <div class="res" id="fpsr">Henüz çalıştırılmadı.</div>
+  </section>
+
+  <section class="card">
+    <h2>3. İşlemci testi</h2>
+    <div class="row"><button id="cpub">İşlemci testini başlat (4 sn)</button></div>
+    <div class="res" id="cpur">Henüz çalıştırılmadı.</div>
+  </section>
+
+  <section class="card">
+    <h2>4. Isınma (thermal throttling) testi</h2>
+    <p class="sub" style="margin-bottom:8px">İşlemciyi 30 sn tam yükte tutar. Hız düşerse tabletin ısınınca kendini yavaşlatıyor demektir. Oyunlarda kasmanın en sık sebebi budur.</p>
+    <canvas id="thc" height="160"></canvas>
+    <div class="row"><button id="thb">Isınma testini başlat (30 sn)</button></div>
+    <div class="res" id="thr">Henüz çalıştırılmadı.</div>
+  </section>
+
+  <section class="card">
+    <h2>5. Teşhis</h2>
+    <ul class="dx" id="dx"><li>Testleri çalıştırdıkça burada yorum çıkar.</li></ul>
+  </section>
+
+  <section class="card">
+    <h2>6. Önce / sonra karşılaştırma</h2>
+    <p class="sub" style="margin-bottom:8px">Bir ayarı değiştirmeden önce testleri çalıştırıp kaydet, ayarı yaptıktan sonra tekrar çalıştırıp kaydet. Fark gerçek mi, burada görürsün.</p>
+    <div class="row"><input id="lbl" placeholder="Etiket, örn. Performans modu açık" style="flex:1;min-width:200px;min-height:48px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--tx);padding:0 12px;font:inherit"><button id="snap">Sonuçları kaydet</button><button class="sec" id="clrh">Geçmişi sil</button></div>
+    <div id="hist" style="overflow-x:auto"></div>
+  </section>
+
+  <section class="card">
+    <h2>7. Gerçekten hız kazandıran ayarlar</h2>
+    <div class="row"><div style="flex:1;min-width:200px"><div class="bar"><i id="prog"></i></div></div><b id="progt">0/0</b></div>
+    <div class="tabs" id="tabs"></div>
+    <div id="list"></div>
+    <div class="row"><button class="sec" id="reset">Kontrol listesini sıfırla</button></div>
+    <div class="note">Menü adları HarmonyOS sürümüne göre küçük farklar gösterebilir. Bir seçenek yoksa o adımı atla. Her ayardan sonra testleri tekrar çalıştırıp kaydet.</div>
+  </section>
+</div>
+
+<script>
+"use strict";
+const $=s=>document.querySelector(s);
+const try_=f=>{try{return f()}catch(e){return null}};
+const diag={};
+const PROFILE={model:"HUAWEI MatePad 11.5 (BTKR-W09)",os:"HarmonyOS 4.2.0",chip:"Snapdragon 7 Gen 1",cpu:"1×A710 2,4 GHz + 3×A710 2,36 GHz + 4×A510 1,8 GHz",gpu:"Adreno 644",ram:6,total:128,free:36.47,res:"2200×1440",hz:120,cores:8};
+$("#prof").innerHTML=[["Model",PROFILE.model],["Sistem",PROFILE.os],["İşlemci",PROFILE.chip+" (8 çekirdek)"],["Ekran grafiği",PROFILE.gpu],["RAM",PROFILE.ram+" GB"],["Depolama",PROFILE.free+" GB boş / "+PROFILE.total+" GB (%"+Math.round(PROFILE.free/PROFILE.total*100)+" boş)"],["Ekran",PROFILE.res+", 60/120 Hz"]].map(([l,v])=>`<div class="stat"><b style="font-size:16px">${v}</b><span>${l}</span></div>`).join("");
+
+/* ---------- Cihaz bilgisi ---------- */
+function stat(label,val){return `<div class="stat"><b>${val}</b><span>${label}</span></div>`}
+async function devInfo(){
+  const g=$("#devgrid"),s=[];
+  s.push(stat("İşlemci çekirdeği (mantıksal)",navigator.hardwareConcurrency||"?"));
+  const dm=navigator.deviceMemory;diag.mem=PROFILE.ram;
+  s.push(stat("RAM (yaklaşık, en çok 8 gösterilir)",dm?dm+" GB":"tarayıcı vermiyor"));
+  s.push(stat("Ekran (piksel)",Math.round(screen.width*devicePixelRatio)+"×"+Math.round(screen.height*devicePixelRatio)));
+  s.push(stat("Ekran yenileme hızı","ölçülüyor…"));
+  const c=navigator.connection;
+  if(c)s.push(stat("Ağ türü / tahmini hız",(c.effectiveType||"?")+" / "+(c.downlink||"?")+" Mb/sn"));
+  const b=await try_(()=>navigator.getBattery&&navigator.getBattery());
+  if(b)s.push(stat("Pil",Math.round(b.level*100)+"%"+(b.charging?" (şarjda)":"")));
+  const h=performance&&performance.memory;
+  if(h)s.push(stat("Tarayıcı bellek kullanımı",Math.round(h.usedJSHeapSize/1048576)+" MB"));
+  g.innerHTML=s.join("");
+  const hz=await measureHz();diag.hz=hz;diag.hzLow=hz<100;
+  [...g.children].find(e=>e.textContent.includes("ölçülüyor")).querySelector("b").textContent=hz+" Hz";
+}
+function measureHz(){return new Promise(res=>{const d=[];let l=0;function f(t){if(l)d.push(t-l);l=t;if(d.length<90)requestAnimationFrame(f);else{d.sort((a,b)=>a-b);const m=d[d.length>>1];const hz=1000/m;const std=[30,48,60,72,90,120,144];res(std.reduce((p,c)=>Math.abs(c-hz)<Math.abs(p-hz)?c:p))}}requestAnimationFrame(f)})}
+
+/* ---------- FPS testi ---------- */
+const pc=$("#pc");pc.oninput=()=>$("#pcv").textContent=pc.value;
+$("#fpsb").onclick=async function(){
+  const btn=this;btn.disabled=true;
+  const cv=$("#fpsc"),W=cv.width=cv.clientWidth*devicePixelRatio,H=cv.height=240*devicePixelRatio,x=cv.getContext("2d");
+  const n=+pc.value,P=Array.from({length:n},()=>({x:Math.random()*W,y:Math.random()*H,vx:(Math.random()-.5)*6,vy:(Math.random()-.5)*6,r:2+Math.random()*5,h:Math.random()*360}));
+  const dts=[];let last=0,t0=0;
+  await new Promise(done=>{function f(t){if(!t0)t0=t;if(last)dts.push(t-last);last=t;
+    x.fillStyle="#0e1116";x.fillRect(0,0,W,H);
+    for(const p of P){p.x+=p.vx;p.y+=p.vy;if(p.x<0||p.x>W)p.vx*=-1;if(p.y<0||p.y>H)p.vy*=-1;
+      x.fillStyle=`hsla(${p.h},80%,60%,.8)`;x.beginPath();x.arc(p.x,p.y,p.r*devicePixelRatio,0,6.283);x.fill();}
+    if(t-t0<6000)requestAnimationFrame(f);else done()}requestAnimationFrame(f)});
+  const sorted=[...dts].sort((a,b)=>b-a),k=Math.max(1,Math.floor(sorted.length*.01));
+  const low=1000/(sorted.slice(0,k).reduce((a,b)=>a+b,0)/k);
+  const avg=1000/(dts.reduce((a,b)=>a+b,0)/dts.length);
+  const med=[...dts].sort((a,b)=>a-b)[dts.length>>1];
+  const jank=dts.filter(d=>d>med*1.5).length;
+  diag.fps={avg,low,jank,n,total:dts.length};
+  $("#fpsr").innerHTML=`Ortalama <b>${avg.toFixed(1)} FPS</b> · en kötü %1: <b>${low.toFixed(1)} FPS</b> · takılan kare: <b>${jank}</b>/${dts.length} · yük: ${n} nesne`;
+  btn.disabled=false;analyze();
+};
+
+/* ---------- İşlemci testi ---------- */
+const WSRC=`onmessage=e=>{const dur=e.data.dur,t0=performance.now();let n=0,x=1.0001,last=t0,ln=0;const s=[];
+for(;;){for(let i=0;i<200000;i++){x=Math.sqrt(x*1.000001+i%7)*0.999999+Math.sin(x)*1e-9}n+=200000;const t=performance.now();
+if(t-last>=1000){s.push((n-ln)/(t-last)/1000);last=t;ln=n}if(t-t0>=dur)break}
+postMessage({n,ms:performance.now()-t0,s,x})}`;
+function runWorkers(count,dur){
+  const url=URL.createObjectURL(new Blob([WSRC],{type:"text/javascript"}));
+  const ps=Array.from({length:count},()=>new Promise((res,rej)=>{const w=new Worker(url);w.onmessage=e=>{w.terminate();res(e.data)};w.onerror=rej;w.postMessage({dur})}));
+  return Promise.all(ps).finally(()=>URL.revokeObjectURL(url));
+}
+$("#cpub").onclick=async function(){
+  const btn=this;btn.disabled=true;$("#cpur").textContent="Çalışıyor… (tek çekirdek, sonra tüm çekirdekler)";
+  try{
+    const cores=navigator.hardwareConcurrency||4;
+    const one=(await runWorkers(1,2000))[0],single=one.n/one.ms/1000;
+    const all=await runWorkers(cores,2000),multi=all.reduce((a,r)=>a+r.n/r.ms/1000,0);
+    diag.cpu={single,multi,cores,scale:multi/single};
+    $("#cpur").innerHTML=`Tek çekirdek: <b>${single.toFixed(1)}</b> puan · Tüm çekirdekler: <b>${multi.toFixed(1)}</b> puan · ölçekleme: <b>${(multi/single).toFixed(1)}×</b> (${cores} çekirdek)<br>Puanlar cihazlar arası karşılaştırma içindir. Büyük sayı daha hızlı demektir.`;
+  }catch(e){$("#cpur").textContent="Bu tarayıcıda işlemci testi çalışmadı: "+e}
+  btn.disabled=false;analyze();
+};
+
+/* ---------- Isınma testi ---------- */
+function spark(cv,vals){
+  const W=cv.width=cv.clientWidth*devicePixelRatio,H=cv.height=160*devicePixelRatio,x=cv.getContext("2d");
+  x.clearRect(0,0,W,H);if(!vals.length)return;
+  const mx=Math.max(...vals)*1.1,mn=0;x.strokeStyle="#4ade80";x.lineWidth=3*devicePixelRatio;x.beginPath();
+  vals.forEach((v,i)=>{const px=i/(Math.max(vals.length-1,1))*(W-20)+10,py=H-10-(v-mn)/(mx-mn)*(H-20);i?x.lineTo(px,py):x.moveTo(px,py)});x.stroke();
+}
+$("#thb").onclick=async function(){
+  const btn=this;btn.disabled=true;const cv=$("#thc");
+  $("#thr").textContent="Çalışıyor… tableti elinde tut, sayfadan çıkma.";
+  const live=[];const url=URL.createObjectURL(new Blob([WSRC],{type:"text/javascript"}));
+  try{
+    const w=new Worker(url);
+    // saniyelik örnekler için kısa parçalar halinde çalıştır
+    for(let i=0;i<30;i++){
+      const r=await new Promise((res,rej)=>{w.onmessage=e=>res(e.data);w.onerror=rej;w.postMessage({dur:1000})});
+      live.push(r.n/r.ms/1000);spark(cv,live);$("#thr").textContent=`Çalışıyor… ${i+1}/30 sn`;
+    }
+    w.terminate();
+    const avg=a=>a.reduce((p,c)=>p+c,0)/a.length;
+    const first=avg(live.slice(1,4)),lastv=avg(live.slice(-4)),drop=(first-lastv)/first*100;
+    diag.th={drop,first,lastv};
+    $("#thr").innerHTML=`İlk saniyeler: <b>${first.toFixed(1)}</b> · son saniyeler: <b>${lastv.toFixed(1)}</b> · düşüş: <b>%${Math.max(drop,0).toFixed(0)}</b>`;
+  }catch(e){$("#thr").textContent="Test çalışmadı: "+e}
+  URL.revokeObjectURL(url);btn.disabled=false;analyze();
+};
+
+/* ---------- Teşhis ---------- */
+function analyze(){
+  const out=[],add=(c,t)=>out.push(`<li class="${c}">${t}</li>`);
+  const {fps,cpu,th,hz}=diag;
+  if(fps){
+    if(fps.avg>=hz*0.9)add("",`Grafik iyi: ${fps.n} nesnede ekran hızına (${hz} Hz) yakın akıcılık var.`);
+    else if(fps.avg>=40)add("w",`Grafik orta: ${fps.avg.toFixed(0)} FPS. Ağır oyunlarda grafik ayarını "orta"ya indir ve FPS sınırını 30-45'e al.`);
+    else add("b",`Grafik zayıf: ${fps.avg.toFixed(0)} FPS. Ağır 3B oyunlarda en düşük grafik ve 30 FPS şart. Hafif oyunlar sorunsuz çalışır.`);
+    if(fps.low<fps.avg*0.6)add("w",`Anlık takılmalar var (en kötü %1: ${fps.low.toFixed(0)} FPS). Arka plan uygulamaları ve depolama doluluğu bunu artırır.`);
+  }
+  if(cpu){
+    if(cpu.scale<cpu.cores*0.45)add("w",`Çekirdekler tam ölçeklenmiyor (${cpu.scale.toFixed(1)}×/${cpu.cores}). Pil tasarrufu veya sistem sınırı olabilir: pil tasarrufunu kapat, performans modunu aç.`);
+    else add("",`İşlemci çekirdekleri düzgün çalışıyor (${cpu.scale.toFixed(1)}× ölçekleme).`);
+  }
+  if(th){
+    if(th.drop>=25)add("b",`Ciddi ısınma yavaşlaması: 30 sn sonunda hız %${th.drop.toFixed(0)} düştü. Oyunda kasma büyük olasılıkla ısıdan. Kılıfı çıkar, şarj ederek oynama, grafiği düşür, oyun aralarında soğut.`);
+    else if(th.drop>=10)add("w",`Hafif ısınma yavaşlaması (%${th.drop.toFixed(0)}). Uzun oyun seanslarında FPS biraz düşebilir.`);
+    else add("",`Isınma yavaşlaması yok (%${Math.max(th.drop,0).toFixed(0)}). Kasma ısıdan değil, donanım gücünden ya da yazılımdan geliyor.`);
+  }
+  if(fps||cpu||th)add("",`6 GB RAM: Huawei'ye göre boş bellek toplamın %20'sinin (yaklaşık 1,2 GB) altına inerse cihaz yavaşlar. Oyundan önce son uygulamaları temizle, sekmeleri 5-6'da tut.`);
+  if(hz&&hz<100)add("w",`Tarayıcı ekranı ${hz} Hz ölçtü, tablet ise 120 Hz destekliyor. Akıllı yenileme hızı 60'ta kalmış olabilir. Ayarlar > Ekran ve parlaklık içindeki yenileme hızı ayarını kontrol et. Bu test sırasında ekrana dokunup kaydırırsan yüksek hıza çıkabilir.`);
+  else if(hz)add("",`Ekran ${hz} Hz ile çalışıyor.`);
+  $("#dx").innerHTML=out.join("")||"<li>Testleri çalıştırdıkça burada yorum çıkar.</li>";
+}
+
+/* ---------- Kontrol listesi ---------- */
+const ITEMS=[
+ {id:"perf",c:"oyun",e:"Yüksek",t:"Performans modunu aç",d:"Ayarlar > Pil (veya Tablet Yöneticisi) > Performans modu. Pil yeterliyken açılır, durum çubuğunda simge çıkar. Güç ayarlarını en yüksek performansa çeker. Pil daha hızlı biter."},
+ {id:"bats",c:"genel",e:"Yüksek",t:"Güç tasarrufu modunu kapat, pili %20 üstünde tut",d:"Ayarlar > Pil. Huawei, gecikme için güç tasarrufunu kapatmayı ve pili %20'nin üstünde tutmayı öneriyor. Güç tasarrufu arka planı ve hızı kısıtlar."},
+ {id:"mem",c:"genel",e:"Yüksek",t:"Boş belleği toplamın %20'sinin üstünde tut",d:"Huawei'ye göre boş bellek %20'nin altına inerse performans düşer. 6 GB'ta bu yaklaşık 1,2 GB eder. Son uygulamalar ekranından arka plandakileri temizle."},
+ {id:"reboot",c:"genel",e:"Orta",t:"Tableti 2-3 günde bir yeniden başlat",d:"Huawei'nin kendi önerisi. Bellekte birikmiş işlemleri temizler."},
+ {id:"opt",c:"genel",e:"Orta",t:"Tablet Yöneticisi > Optimize et'i çalıştır",d:"Huawei'nin kendi tanılama ve optimizasyon aracı. Gereksiz arka plan yükünü ve önbelleği tarar."},
+ {id:"launch",c:"genel",e:"Orta",t:"Uygulama başlatma ayarını kontrol et",d:"Ayarlar > Pil > Uygulama başlatma (bazı sürümlerde Başlatma yöneticisi). Kullanmadığın uygulamalar için otomatik başlatma ve arka planda çalışmayı kapat. Bildirimler gecikebilir."},
+ {id:"dev",c:"genel",e:"Orta",t:"Geliştirici seçeneklerinde animasyon ölçeklerini 0.5x yap",d:"Ayarlar > Cihaz adı > yazılım sürümüne 7 kez dokun, sonra Ayarlar > Sistem > Geliştirici seçenekleri. Pencere, geçiş ve animatör süre ölçeği seçenekleri varsa 0.5x yap. Menüde yoksa bu adımı atla."},
+ {id:"stor",c:"genel",e:"Düşük",t:"Depolamayı %20 üstünde boş tut",d:"Şu an 36,47 GB boş (%28), yani durum iyi. 25 GB altına inerse tekrar bak."},
+ {id:"upd",c:"genel",e:"Düşük",t:"Sistem ve oyun/tarayıcı güncellemelerini yükle",d:"Güvenlik yaması 1 Haziran 2026 görünüyor. Ayarlar > Sistem ve güncellemeler'den yeni sürüm var mı bak."},
+ {id:"heat",c:"oyun",e:"Yüksek",t:"Oynarken şarj etme, parlaklığı düşür, kılıfı çıkar",d:"Huawei'ye göre cihaz aşırı ısınırsa performansı kendisi düşürür. Isınma testinde düşüş görüyorsan en etkili adım budur."},
+ {id:"gfx",c:"oyun",e:"Yüksek",t:"Oyunda grafiği orta/düşük, FPS sınırını 30-45 yap",d:"Snapdragon 7 Gen 1 orta seviye bir işlemci. Ağır 3B oyunlarda sabit 30-40 FPS, 60'a çıkıp düşmekten çok daha akıcı hissedilir."},
+ {id:"hz",c:"oyun",e:"Deneysel",t:"Ağır oyunda yenileme hızını 60 Hz'e sabitle ve dene",d:"Ayarlar > Ekran ve parlaklık. Yük ve ısı azalabilir. FPS testini 60 Hz'de kaydedip 120 Hz sonucuyla karşılaştır. Fark yoksa geri al."},
+ {id:"dnd",c:"oyun",e:"Düşük",t:"Rahatsız etme modunu aç",d:"Oyun sırasında bildirim kesintilerini engeller."},
+ {id:"tabs",c:"internet",e:"Yüksek",t:"Açık sekmeleri 5-6'nın altında tut",d:"Her sekme RAM yer. 6 GB'ta sekme sayısı gezinmedeki kasmanın birinci sebebidir."},
+ {id:"cache",c:"internet",e:"Orta",t:"Tarayıcı önbelleğini temizle",d:"Tarayıcı ayarlarından. Girişlerin silinmesini istemiyorsan yalnızca önbelleği temizle."},
+ {id:"wifi",c:"internet",e:"Orta",t:"Wi-Fi'yi 5 GHz bandına bağla",d:"Tablet Wi-Fi 6 (ax) ve 5 GHz destekliyor. Sayfalar yavaş açılıyorsa sebep tablet değil ağ olabilir."}
+];
+let state=try_(()=>JSON.parse(localStorage.getItem("tpa")))||{};
+let cat="hepsi";
+const cats=[["hepsi","Hepsi"],["oyun","Oyun"],["internet","İnternet"],["genel","Genel"]];
+function save(){try_(()=>localStorage.setItem("tpa",JSON.stringify(state)))}
+function render(){
+  $("#tabs").innerHTML=cats.map(([k,l])=>`<button class="tab" aria-pressed="${k===cat}" data-k="${k}">${l}</button>`).join("");
+  $("#tabs").querySelectorAll("button").forEach(b=>b.onclick=()=>{cat=b.dataset.k;render()});
+  $("#list").innerHTML=ITEMS.filter(i=>cat==="hepsi"||i.c===cat).map(i=>
+    `<div class="item"><input type="checkbox" id="c_${i.id}" ${state[i.id]?"checked":""}><label for="c_${i.id}">${i.t}<span class="tag">etki: ${i.e}</span><small>${i.d}</small></label></div>`).join("");
+  ITEMS.forEach(i=>{const e=$("#c_"+i.id);if(e)e.onchange=()=>{state[i.id]=e.checked;save();prog()}});
+  prog();
+}
+function prog(){const d=ITEMS.filter(i=>state[i.id]).length;$("#prog").style.width=d/ITEMS.length*100+"%";$("#progt").textContent=d+"/"+ITEMS.length}
+$("#reset").onclick=()=>{state={};save();render()};
+
+let hist=try_(()=>JSON.parse(localStorage.getItem("tpah")))||[];
+function hsave(){try_(()=>localStorage.setItem("tpah",JSON.stringify(hist)))}
+function d(a,b,hi){if(a==null||b==null)return"";const p=(b-a)/a*100;if(Math.abs(p)<2)return` <small style="color:var(--mut)">(≈)</small>`;const good=hi?p>0:p<0;return` <small style="color:var(${good?"--ac":"--bad"})">(${p>0?"+":""}${p.toFixed(0)}%)</small>`}
+function fmt(v,n){return v==null?"–":v.toFixed(n)}
+function rh(){
+  if(!hist.length){$("#hist").innerHTML='<div class="res">Henüz kayıt yok.</div>';return}
+  const rows=hist.slice(-8).map((h,i,arr)=>{const p=arr[i-1];
+    return `<tr><td>${h.l}</td><td>${fmt(h.fa,1)}${p?d(p.fa,h.fa,1):""}</td><td>${fmt(h.fl,1)}${p?d(p.fl,h.fl,1):""}</td><td>${fmt(h.cs,1)}${p?d(p.cs,h.cs,1):""}</td><td>${fmt(h.cm,1)}${p?d(p.cm,h.cm,1):""}</td><td>${h.dr==null?"–":"%"+Math.max(h.dr,0).toFixed(0)}${p&&p.dr!=null&&h.dr!=null?d(Math.max(p.dr,0.01),Math.max(h.dr,0.01),0):""}</td></tr>`}).join("");
+  $("#hist").innerHTML=`<table style="width:100%;border-collapse:collapse;min-width:560px"><thead><tr style="text-align:left;color:var(--mut)"><th>Etiket</th><th>FPS ort.</th><th>FPS %1</th><th>CPU tek</th><th>CPU çok</th><th>Isınma düşüşü</th></tr></thead><tbody>${rows}</tbody></table><div class="res">Yeşil: önceki kayda göre iyileşme · kırmızı: kötüleşme · ≈: fark ölçüm gürültüsü içinde (%2 altı). Aynı yükle (nesne sayısı) ve benzer pil/sıcaklıkta karşılaştır.</div>`;
+}
+$("#snap").onclick=()=>{
+  if(!diag.fps&&!diag.cpu&&!diag.th){$("#hist").innerHTML='<div class="res"><b>Önce en az bir testi çalıştır.</b></div>';return}
+  hist.push({l:($("#lbl").value.trim()||"Kayıt "+(hist.length+1)).slice(0,40),fa:diag.fps?.avg,fl:diag.fps?.low,cs:diag.cpu?.single,cm:diag.cpu?.multi,dr:diag.th?.drop});
+  hsave();$("#lbl").value="";rh();
+};
+$("#clrh").onclick=()=>{hist=[];hsave();rh()};
+rh();render();devInfo();
+</script>
+<script>
+(function(){
+  if(!window.Native)return;
+  const N=window.Native,info=()=>{try{return JSON.parse(N.getSystemInfo())}catch(e){return{}}};
+  const TH=["Normal","Hafif ısınma","Orta ısınma","Ciddi ısınma","Kritik","Acil","Kapanma"];
+  const mb=v=>v==null?"?":(v/1024).toFixed(1)+" GB";
+  function paint(){
+    const i=info();diag.nat=i;
+    const pr=i.ramTotalMb?i.ramAvailMb/i.ramTotalMb*100:null,sr=i.storTotalGb?i.storFreeGb/i.storTotalGb*100:null;
+    $("#natgrid").innerHTML=[
+      stat("Boş RAM",mb(i.ramAvailMb)+(pr!=null?" (%"+pr.toFixed(0)+")":"")),
+      stat("Boş depolama",i.storFreeGb!=null?i.storFreeGb.toFixed(1)+" GB (%"+sr.toFixed(0)+")":"?"),
+      stat("Pil sıcaklığı",i.batTempC>0?i.batTempC.toFixed(1)+" °C":"?"),
+      stat("Sistem ısı durumu",i.thermal>=0?TH[i.thermal]||i.thermal:"bilinmiyor"),
+      stat("Pil",(i.batLevel>=0?i.batLevel+"%":"?")+(i.charging?" · şarjda":"")),
+      stat("Ekran hızı (bu uygulama)",i.hz?Math.round(i.hz)+" Hz":"?"),
+      stat("Güç tasarrufu",i.powerSave?"AÇIK":"kapalı")
+    ].join("");
+    $("#nat").hidden=false;return i;
+  }
+  paint();setInterval(paint,4000);
+  $("#natr").onclick=paint;
+  $("#shortc").innerHTML=[["battery","Pil ayarları"],["display","Ekran ve parlaklık"],["dev","Geliştirici seçenekleri"],["about","Tablet hakkında"],["storage","Depolama"],["apps","Uygulamalar"]]
+    .map(([k,l])=>`<button class="sec" data-s="${k}">${l}</button>`).join("");
+  $("#shortc").querySelectorAll("button").forEach(b=>b.onclick=()=>N.openSettings(b.dataset.s));
+
+  $("#cleanb").onclick=async function(){
+    const btn=this;btn.disabled=true;$("#cleanr").textContent="Temizleniyor…";
+    const a=info().ramAvailMb;let r={};try{r=JSON.parse(N.cleanBackground())}catch(e){}
+    await new Promise(r=>setTimeout(r,2500));
+    const b=info().ramAvailMb,diff=b-a;
+    $("#cleanr").innerHTML=`${r.requested||0} kullanıcı uygulaması için arka plan temizliği istendi. Boş RAM: <b>${a} MB → ${b} MB</b> (<b>${diff>=0?"+":""}${diff} MB</b>). `+
+      (diff>50?"Bellek gerçekten boşaldı.":"Anlamlı fark yok. Sistem bu uygulamaları zaten askıya almış ya da hemen yeniden başlatmış olabilir. Bu durumda yapılabilecek başka şey yok.");
+    btn.disabled=false;paint();
+  };
+
+  // Isınma testine gerçek pil sıcaklığı ekle
+  const th0=$("#thb").onclick;
+  $("#thb").onclick=async function(){
+    const t0=info().batTempC;await th0.call(this);const t1=info().batTempC;
+    if(t0>0&&t1>0){diag.th&&(diag.th.temp=[t0,t1]);$("#thr").innerHTML+=` · pil sıcaklığı <b>${t0.toFixed(1)} → ${t1.toFixed(1)} °C</b>`;analyze()}
+  };
+
+  // Teşhise gerçek sistem verilerini ekle
+  const base=analyze;
+  analyze=function(){
+    base();const i=diag.nat||info(),out=[];
+    const add=(c,t)=>out.push(`<li class="${c}">${t}</li>`);
+    if(i.ramTotalMb){const p=i.ramAvailMb/i.ramTotalMb*100;
+      if(p<20)add("b",`Boş RAM %${p.toFixed(0)}. Huawei'ye göre %20 altı yavaşlatır. "Arka plan uygulamalarını temizle" düğmesini dene, son uygulamaları kapat.`);
+      else add("",`Boş RAM %${p.toFixed(0)}, sağlıklı aralıkta.`)}
+    if(i.powerSave)add("b",`Güç tasarrufu modu AÇIK. İşlemciyi yavaşlatır. Pil ayarlarından kapat.`);
+    if(i.thermal>=2)add("b",`Sistem şu an "${TH[i.thermal]}" bildiriyor. Tablet kendini yavaşlatıyor olabilir, soğumasını bekle.`);
+    if(i.batTempC>=40)add("w",`Pil sıcaklığı ${i.batTempC.toFixed(1)} °C. Yüksek. Şarj ederek oynama, kılıfı çıkar.`);
+    if(i.storTotalGb&&i.storFreeGb/i.storTotalGb<0.15)add("w",`Boş depolama %${(i.storFreeGb/i.storTotalGb*100).toFixed(0)}. Düşük. Dosya sil.`);
+    if(i.hz&&i.hz<100)add("w",`Bu uygulama ${Math.round(i.hz)} Hz'de çalışıyor. Tablet 120 Hz destekliyor. Ekran ve parlaklık > yenileme hızını kontrol et.`);
+    $("#dx").innerHTML+=out.join("");
+  };
+})();
+</script>
+</body>
+</html>
